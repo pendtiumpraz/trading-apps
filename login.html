@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Gemini Trader</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { display: flex; justify-content: center; align-items: center; background: var(--bg-dark); }
+        .auth-card {
+            background: var(--bg-panel);
+            padding: 40px;
+            border-radius: 10px;
+            width: 100%;
+            max-width: 400px;
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+        .auth-card h2 { color: var(--text-main); margin-bottom: 30px; }
+        .form-group { margin-bottom: 20px; text-align: left; }
+        .form-group label { color: var(--text-muted); display: block; margin-bottom: 8px; font-size: 0.9rem; }
+        .form-group input {
+            width: 100%; padding: 12px; background: var(--bg-dark); border: 1px solid var(--border);
+            color: var(--text-main); border-radius: 4px; outline: none;
+        }
+        .form-group input:focus { border-color: var(--accent); }
+        .btn-submit {
+            width: 100%; padding: 12px; background: var(--accent); color: #000; font-weight: bold;
+            border: none; border-radius: 4px; cursor: pointer; margin-top: 10px;
+        }
+        .btn-submit:hover { opacity: 0.9; }
+        .link { margin-top: 20px; display: block; color: var(--text-muted); font-size: 0.9rem; }
+        .link a { color: var(--accent); text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="auth-card">
+        <div class="logo">
+            <h2>🚀 Gemini<span class="accent">Trader</span></h2>
+        </div>
+        <h3>Login to Trade</h3>
+        
+        <form id="loginForm">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="username" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="password" required>
+            </div>
+            <button type="submit" class="btn-submit">Login</button>
+        </form>
+        
+        <span class="link">Don't have an account? <a href="register.html">Register here</a></span>
+        <p id="error-msg" class="text-red" style="margin-top:10px; font-size:0.9rem;"></p>
+    </div>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            btn.innerText = 'Logging in...';
+            
+            try {
+                const res = await fetch('auth.php?action=login', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        username: document.getElementById('username').value,
+                        password: document.getElementById('password').value
+                    })
+                });
+                const data = await res.json();
+                
+                if (data.status === 'success') {
+                    window.location.href = 'index.html';
+                } else {
+                    document.getElementById('error-msg').innerText = data.message;
+                    btn.innerText = 'Login';
+                }
+            } catch (err) {
+                console.error(err);
+                btn.innerText = 'Login';
+            }
+        });
+    </script>
+</body>
+</html>

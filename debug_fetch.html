@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Debug Fetch</title>
+    <style>body { background: #111; color: #0f0; font-family: monospace; padding: 20px; }</style>
+</head>
+<body>
+    <h2>Frontend Fetch Debugger</h2>
+    <p>Status: <span id="status">Waiting...</span></p>
+    <button onclick="runTest()">Run Test</button>
+    <hr>
+    <pre id="output"></pre>
+
+    <script>
+        async function runTest() {
+            const out = document.getElementById('output');
+            const status = document.getElementById('status');
+            
+            status.innerText = "Fetching backend.php...";
+            out.innerText = "Loading...";
+            
+            try {
+                const start = Date.now();
+                const res = await fetch('backend.php?action=scrape&category=most-active');
+                const text = await res.text();
+                const duration = Date.now() - start;
+                
+                out.innerText += `\nFetch Duration: ${duration}ms\n`;
+                out.innerText += `Raw Response Length: ${text.length} chars\n`;
+                out.innerText += `Raw Response Preview: ${text.substring(0, 200)}...\n\n`;
+                
+                try {
+                    const json = JSON.parse(text);
+                    out.innerText += "JSON Parse: SUCCESS\n";
+                    out.innerText += `Status: ${json.status}\n`;
+                    out.innerText += `Count: ${json.count}\n`;
+                    out.innerText += `Source: ${json.source || 'Scrape'}\n`;
+                    if (json.data && json.data.length > 0) {
+                        out.innerText += `First Item: ${JSON.stringify(json.data[0], null, 2)}\n`;
+                    } else {
+                        out.innerText += "Data Array is EMPTY!\n";
+                    }
+                    status.innerText = "Test Complete (Success)";
+                    status.style.color = "#0f0";
+                } catch (e) {
+                    out.innerText += `JSON Parse: FAILED\n${e}\n`;
+                    status.innerText = "Test Complete (JSON Error)";
+                    status.style.color = "#f00";
+                }
+                
+            } catch (e) {
+                out.innerText += `Fetch Network Error: ${e}\n`;
+                status.innerText = "Test Complete (Network Error)";
+                status.style.color = "#f00";
+            }
+        }
+        
+        // Auto run
+        runTest();
+    </script>
+</body>
+</html>

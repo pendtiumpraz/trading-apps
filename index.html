@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini 2.0 Pro Trader</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- ApexCharts for Pro Charts -->
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script>
+        // FORCE UNREGISTER SERVICE WORKER
+        // This fixes "Failed to fetch" errors caused by old service workers from other localhost projects
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function(registrations) {
+                for(let registration of registrations) {
+                    registration.unregister();
+                    console.log('Service Worker Unregistered');
+                }
+            });
+        }
+    </script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Navigation -->
+        <aside class="sidebar">
+            <div class="logo">
+                <h2>🚀 Gemini<span class="accent">Trader</span></h2>
+            </div>
+            <nav>
+                <button class="nav-btn active" onclick="switchCategory('indexes')">Global Indexes</button>
+                <button class="nav-btn" onclick="switchCategory('most-active')">Most Active</button>
+                <button class="nav-btn" onclick="switchCategory('gainers')">Top Gainers</button>
+                <button class="nav-btn" onclick="switchCategory('losers')">Top Losers</button>
+                <button class="nav-btn" onclick="switchCategory('cryptocurrencies')">Crypto</button>
+                <button class="nav-btn" onclick="switchCategory('currencies')">Currencies</button>
+                <button class="nav-btn" onclick="switchCategory('climate-leaders')">Climate Leaders</button>
+                <hr style="border-color: var(--border); opacity: 0.3; margin: 10px 20px;">
+                <button class="nav-btn" onclick="showPortfolio()">💼 My Portfolio</button>
+            </nav>
+            
+            <div id="user-profile" class="user-profile" style="padding: 20px; border-top: 1px solid var(--border); margin-top: auto;">
+                <div style="font-size: 0.9rem; color: var(--text-muted);">Balance</div>
+                <div id="user-balance" style="font-size: 1.2rem; color: var(--green); font-weight: bold;">Rp 0</div>
+                <div id="username-display" style="font-size: 0.8rem; color: var(--text-main); margin-top: 5px;">Guest</div>
+                <button onclick="logout()" style="background:none; border:none; color:var(--red); cursor:pointer; font-size:0.8rem; margin-top:10px; padding:0;">Logout</button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-bar">
+                <div class="market-info">
+                    <h1 id="current-view-title">Global Indexes</h1>
+                    <p id="last-updated">Last synced: Never</p>
+                </div>
+                <div class="actions">
+                    <button id="btn-trade" onclick="openTradeModal()" class="btn-glow hidden" style="background: var(--accent); color: #000;">💰 Trade</button>
+                    <button onclick="forceRefresh()" class="btn-icon refresh-btn">↻ Sync All</button>
+                </div>
+            </header>
+
+            <!-- Dashboard Grid -->
+            <div class="dashboard-grid">
+                
+                <!-- Left: Market Table -->
+                <div class="panel market-list-panel">
+                    <h3>Live Market Data</h3>
+                    <div class="table-responsive">
+                        <table id="market-table">
+                            <thead>
+                                <tr>
+                                    <th id="header-symbol" onclick="toggleSort('symbol')" style="cursor:pointer">Symbol</th>
+                                    <th id="header-price" onclick="toggleSort('price')" style="cursor:pointer">Price</th>
+                                    <th id="header-change" onclick="toggleSort('change')" style="cursor:pointer">Change</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Dynamic Rows -->
+                                <tr><td colspan="3" class="loading-text">Select a category...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Center: Chart -->
+                <div class="panel chart-panel">
+                    <div class="chart-header">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <h3 id="chart-title">Market Snapshot (Current Prices)</h3>
+                            <span id="chart-live-indicator" class="hidden" style="color: #0ECB81; font-size: 0.8rem; display: flex; align-items: center; gap: 5px;">
+                                <span style="width: 8px; height: 8px; background: #0ECB81; border-radius: 50%; animation: pulse 2s infinite;"></span>
+                                LIVE
+                            </span>
+                        </div>
+                        <div class="chart-controls">
+                            <div id="time-filters" class="hidden" style="margin-right: 10px;">
+                                <button onclick="setChartRange('1H')" class="btn-time active">1H</button>
+                                <button onclick="setChartRange('1D')" class="btn-time">1D</button>
+                                <button onclick="setChartRange('1W')" class="btn-time">1W</button>
+                                <button onclick="setChartRange('1M')" class="btn-time">1M</button>
+                            </div>
+                            <button id="btn-chart-mode" onclick="toggleChartMode()" class="btn-icon" style="font-size:0.8rem; padding:4px 10px;">🕯️ Show Realtime Graph</button>
+                        </div>
+                    </div>
+                    <div id="mainChart"></div>
+                </div>
+
+                <!-- Right: AI Assistant -->
+                <div class="panel ai-panel">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <h3 style="margin: 0;">🧠 Gemini 2.0 Pro</h3>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <button onclick="showAnalysisHistory()" class="btn-icon" style="padding: 6px 12px; font-size: 0.8rem;">📋 History</button>
+                            <div class="mode-toggle">
+                                <button id="btn-auto-mode" class="mode-btn active" onclick="switchAIMode('auto')">🤖 Auto</button>
+                                <button id="btn-chat-mode" class="mode-btn" onclick="switchAIMode('chat')">💬 Chat</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Category Filter for AI Analysis -->
+                    <div id="ai-category-filter" style="margin-bottom: 8px;">
+                        <label style="font-size: 0.8rem; color: var(--text-muted); display: block; margin-bottom: 6px;">
+                            📊 Market Category:
+                        </label>
+                        <select id="ai-focus-category" onchange="updateAIFocus()" style="width: 100%; padding: 8px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--border); border-radius: 6px; font-size: 0.85rem; cursor: pointer;">
+                            <option value="all">All Markets (Mixed)</option>
+                            <option value="most-active">Most Active Stocks</option>
+                            <option value="gainers">Top Gainers 🚀</option>
+                            <option value="losers">Top Losers 📉</option>
+                            <option value="cryptocurrencies">Cryptocurrencies 🪙</option>
+                            <option value="indexes">Global Indexes 🌍</option>
+                            <option value="currencies">Forex Currencies 💱</option>
+                            <option value="climate-leaders">Climate Leaders 🌱</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Syariah Filter -->
+                    <div id="ai-syariah-filter" style="margin-bottom: 12px;">
+                        <label style="font-size: 0.8rem; color: var(--text-muted); display: block; margin-bottom: 6px;">
+                            🕌 Syariah Compliance:
+                        </label>
+                        <select id="ai-halal-filter" onchange="updateAIFocus()" style="width: 100%; padding: 8px; background: var(--bg-dark); color: var(--text-main); border: 1px solid var(--border); border-radius: 6px; font-size: 0.85rem; cursor: pointer;">
+                            <option value="exclude_haram" style="color: #F0B90B;" selected>🟡 Exclude Haram (Include Syubhat)</option>
+                            <option value="halal_only" style="color: #0ECB81;">🟢 Halal Only (Recommended)</option>
+                            <option value="all" style="color: #F6465D;">⚠️ Show All (Not Recommended)</option>
+                        </select>
+                        <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; padding: 4px 8px; background: rgba(14, 203, 129, 0.1); border-left: 2px solid var(--green); border-radius: 3px;">
+                            ✓ AI will ONLY recommend from filtered stocks
+                        </div>
+                    </div>
+                    
+                    <!-- AUTO ANALYZE MODE -->
+                    <div id="ai-auto-mode" class="ai-mode-container">
+                        <div id="ai-last-update" style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 15px;">
+                            Next analysis in <span id="countdown">60</span>s... 
+                            <span id="news-indicator" style="color: var(--gold); display: none;">📰 Fetching news...</span>
+                        </div>
+                        
+                        <!-- 4 Panel UI -->
+                        <div id="ai-dashboard">
+                            <!-- Panel 1: Recommendations -->
+                            <div class="ai-section">
+                                <div class="ai-section-header">💡 Investment Recommendations</div>
+                                <div id="ai-recommendations" class="ai-content">
+                                    <div class="loading-placeholder">Waiting for first analysis...</div>
+                                </div>
+                            </div>
+
+                            <!-- Panel 2: Warnings -->
+                            <div class="ai-section">
+                                <div class="ai-section-header">⚠️ Risk Alerts</div>
+                                <div id="ai-warnings" class="ai-content">
+                                    <div class="loading-placeholder">No warnings yet</div>
+                                </div>
+                            </div>
+
+                            <!-- Panel 3: Market Analysis -->
+                            <div class="ai-section">
+                                <div class="ai-section-header">📊 Market Analysis</div>
+                                <div id="ai-analysis" class="ai-content">
+                                    <div class="loading-placeholder">Analyzing markets...</div>
+                                </div>
+                            </div>
+
+                            <!-- Panel 4: Quick Actions -->
+                            <div class="ai-section">
+                                <div class="ai-section-header">⚡ Quick Actions</div>
+                                <div id="ai-actions" class="ai-content">
+                                    <div class="loading-placeholder">Actions will appear here</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MANUAL CHAT MODE -->
+                    <div id="ai-chat-mode" class="ai-mode-container hidden">
+                        <div id="chat-container" class="chat-container">
+                            <!-- Messages go here -->
+                        </div>
+                        <div class="chat-input-area">
+                            <input type="text" id="chat-input" placeholder="Ask Gemini anything..." onkeypress="handleChatKey(event)">
+                            <button onclick="sendChatMessage()" class="btn-icon">➤</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Trade Modal -->
+    <div id="trade-modal" class="modal hidden">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('trade-modal')">&times;</span>
+            <h2 id="trade-symbol-title">Trade BTC</h2>
+            <p>Current Price: <span id="trade-price" class="text-green">0</span></p>
+            
+            <div class="trade-tabs">
+                <button class="trade-tab active" onclick="setTradeType('BUY')" id="tab-buy">BUY</button>
+                <button class="trade-tab" onclick="setTradeType('SELL')" id="tab-sell">SELL</button>
+            </div>
+            
+            <div class="form-group" style="margin-top:20px;">
+                <label>Quantity (Lots)</label>
+                <input type="number" id="trade-qty" value="1" min="1" step="1" oninput="calculateTotal()">
+                <small style="color: var(--text-muted); font-size: 0.8rem; margin-top: 5px; display: block;">
+                    <span id="trade-lembar">100 lembar</span> (1 lot = 100 lembar saham)
+                </small>
+            </div>
+            
+            <div class="total-calc">
+                <span>Total:</span>
+                <strong id="trade-total">Rp 0</strong>
+            </div>
+            
+            <button onclick="executeTrade()" class="btn-glow" style="width:100%; margin-top:20px;">Confirm Trade</button>
+        </div>
+    </div>
+
+    <!-- News Modal -->
+    <div id="news-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 700px;">
+            <span class="close" onclick="closeNewsModal()">&times;</span>
+            <h2 id="news-modal-title">📰 Market News</h2>
+            <div id="news-content" style="padding: 20px; line-height: 1.8; color: var(--text-main);">
+                <div class="loading-placeholder">Loading news...</div>
+            </div>
+            <div style="margin-top: 20px; padding: 15px; background: rgba(240, 185, 11, 0.1); border-left: 3px solid var(--gold); border-radius: 6px; font-size: 0.85rem;">
+                <strong>🔍 Source:</strong> Google Search via Gemini AI<br>
+                <strong>📅 Update Schedule:</strong> Auto-refresh every 10 minutes<br>
+                <strong>⚡ Rate Limit:</strong> Top 3 stocks only (to avoid quota)<br>
+                <strong>⚠️ Disclaimer:</strong> News is for informational purposes. Always do your own research.
+            </div>
+        </div>
+    </div>
+
+    <!-- Analysis History Modal -->
+    <div id="history-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 900px; max-height: 80vh; overflow-y: auto;">
+            <span class="close" onclick="closeModal('history-modal')">&times;</span>
+            <h2>📋 Analysis History</h2>
+            <div id="history-container">
+                <div class="loading-placeholder">Loading history...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Portfolio Modal -->
+    <div id="portfolio-modal" class="modal hidden">
+        <div class="modal-content" style="max-width: 800px;">
+            <span class="close" onclick="closeModal('portfolio-modal')">&times;</span>
+            <h2>My Portfolio</h2>
+            
+            <div class="portfolio-summary">
+                <div class="p-card">
+                    <small>Cash Balance</small>
+                    <div id="summary-cash">Rp 0</div>
+                </div>
+                <div class="p-card">
+                    <small>Assets Value</small>
+                    <div id="summary-assets">Rp 0</div>
+                </div>
+                <div class="p-card">
+                    <small>Total Net Worth</small>
+                    <div id="summary-net" class="text-green">Rp 0</div>
+                </div>
+                <div class="p-card">
+                    <small>Unrealized P/L</small>
+                    <div id="summary-pl">Rp 0</div>
+                </div>
+            </div>
+
+            <table id="portfolio-table" style="margin-top:20px">
+                <thead>
+                    <tr>
+                        <th>Symbol</th>
+                        <th>Qty</th>
+                        <th>Avg Price</th>
+                        <th>Current Price</th>
+                        <th>P/L</th>
+                        <th>Value</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td colspan="6">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
